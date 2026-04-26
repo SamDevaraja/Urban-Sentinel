@@ -1,0 +1,123 @@
+import { Link } from "react-router-dom";
+import { PageHeader } from "@/components/PageHeader";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { StatusBadge, PriorityBadge } from "@/components/StatusBadge";
+import {
+  Folder, Inbox, Loader2, CheckCircle2, Search, ArrowUpRight, TrendingUp,
+} from "lucide-react";
+import { useState } from "react";
+import { mockIssues } from "@/lib/mockData";
+import type { IssueStatus } from "@/lib/types";
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+const AuthorityDashboard = () => {
+  const [filter, setFilter] = useState<IssueStatus | "ALL">("ALL");
+  const [search, setSearch] = useState("");
+
+  const total = mockIssues.length;
+  const reported = mockIssues.filter((i) => i.status === "REPORTED").length;
+  const progress = mockIssues.filter((i) => i.status === "IN_PROGRESS").length;
+  const resolved = mockIssues.filter((i) => i.status === "RESOLVED").length;
+
+  const kpis = [
+    { label: "Total Issues", value: total, icon: Folder, tone: "text-foreground", bg: "bg-muted", trend: "+12%" },
+    { label: "Reported", value: reported, icon: Inbox, tone: "text-destructive", bg: "bg-destructive/10", trend: "+3" },
+    { label: "In Progress", value: progress, icon: Loader2, tone: "text-warning", bg: "bg-warning/10", trend: "+5" },
+    { label: "Resolved", value: resolved, icon: CheckCircle2, tone: "text-success", bg: "bg-success/10", trend: "+8" },
+  ];
+
+  const filtered = mockIssues
+    .filter((i) => filter === "ALL" || i.status === filter)
+    .filter((i) => !search || i.title.toLowerCase().includes(search.toLowerCase()) || i.location.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-6 max-w-7xl">
+      <PageHeader title="Authority Dashboard" description="Monitor, prioritize, and resolve civic issues across the city." />
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {kpis.map((k) => (
+          <Card key={k.label} className="p-5">
+            <div className="flex items-start justify-between">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${k.bg} ${k.tone}`}>
+                <k.icon className="h-5 w-5" />
+              </div>
+              <span className="text-xs flex items-center gap-0.5 text-success font-medium">
+                <TrendingUp className="h-3 w-3" /> {k.trend}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground mt-3">{k.label}</p>
+            <p className="text-3xl font-bold mt-0.5">{k.value}</p>
+          </Card>
+        ))}
+      </div>
+
+      {/* Issues table */}
+      <Card>
+        <div className="p-4 sm:p-5 border-b flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">Active Issues</h2>
+            <p className="text-xs text-muted-foreground">{filtered.length} of {total} shown</p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 sm:w-56 h-9" />
+            </div>
+            <div className="flex gap-1.5 flex-wrap">
+              {(["ALL", "REPORTED", "IN_PROGRESS", "RESOLVED"] as const).map((f) => (
+                <Button key={f} variant={filter === f ? "default" : "outline"} size="sm" onClick={() => setFilter(f)} className="h-9">
+                  {f === "ALL" ? "All" : f.replace("_", " ")}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="text-left font-medium px-4 py-3">Issue</th>
+                <th className="text-left font-medium px-4 py-3 hidden md:table-cell">Category</th>
+                <th className="text-left font-medium px-4 py-3 hidden lg:table-cell">Location</th>
+                <th className="text-left font-medium px-4 py-3">Priority</th>
+                <th className="text-left font-medium px-4 py-3">Status</th>
+                <th className="text-left font-medium px-4 py-3 hidden sm:table-cell">Reported</th>
+                <th className="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {filtered.map((i) => (
+                <tr key={i.id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 max-w-xs">
+                    <Link to={`/authority/issues/${i.id}`} className="font-medium hover:text-primary line-clamp-1">{i.title}</Link>
+                  </td>
+                  <td className="px-4 py-3 hidden md:table-cell text-muted-foreground">{i.category}</td>
+                  <td className="px-4 py-3 hidden lg:table-cell text-muted-foreground truncate max-w-[200px]">{i.location}</td>
+                  <td className="px-4 py-3"><PriorityBadge priority={i.priority} /></td>
+                  <td className="px-4 py-3"><StatusBadge status={i.status} /></td>
+                  <td className="px-4 py-3 hidden sm:table-cell text-muted-foreground text-xs">{formatDate(i.created_at)}</td>
+                  <td className="px-4 py-3">
+                    <Button asChild variant="ghost" size="icon" className="h-8 w-8">
+                      <Link to={`/authority/issues/${i.id}`}><ArrowUpRight className="h-4 w-4" /></Link>
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr><td colSpan={7} className="text-center text-muted-foreground py-12">No issues match your filters.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+export default AuthorityDashboard;
