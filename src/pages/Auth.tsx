@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Shield, ShieldCheck, User, Mail, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,19 +11,63 @@ import { toast } from "sonner";
 
 const Auth = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, signup, user, loading, error } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [role, setRole] = useState<Role>("CITIZEN");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!loading && user) {
+      navigate(user.role === "AUTHORITY" ? "/authority" : "/home");
+    }
+  }, [loading, navigate, user]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) { toast.error("Please enter an email"); return; }
-    login(email, role);
-    toast.success(mode === "login" ? "Welcome back!" : "Account created");
-    navigate(role === "AUTHORITY" ? "/authority" : "/dashboard");
+    if (!email) {
+      toast.error("Please enter an email");
+      return;
+    }
+
+    setSubmitting(true);
+    console.log("LOGIN_CLICKED");
+    try {
+      if (mode === "login") {
+        const result = await login(email, password);
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+
+        const target = result.role === "AUTHORITY" ? "/authority" : "/home";
+        toast.success("Welcome back!");
+        navigate(target);
+        return;
+      }
+
+      const result = await signup({
+        fullName: name || email,
+        email,
+        password,
+        role,
+      });
+
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+
+      toast.success("Account created successfully. Sign in to continue.");
+      setMode("login");
+      setPassword("");
+    } catch (submitError) {
+      toast.error("Unable to complete sign-in right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const quickFill = (r: Role) => {
@@ -89,6 +133,7 @@ const Auth = () => {
           <p className="text-sm text-muted-foreground mt-1">
             {mode === "login" ? "Sign in to continue to your portal." : "Join thousands building a better city."}
           </p>
+          {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
           {/* Role toggle */}
           <div className="mt-6 grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
@@ -129,7 +174,11 @@ const Auth = () => {
               </div>
             </div>
 
-            <Button type="submit" className="w-full bg-gradient-primary hover:opacity-90 transition-opacity h-10">
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="w-full bg-gradient-primary hover:opacity-90 transition-opacity h-10"
+            >
               {mode === "login" ? "Sign in" : "Create account"}
             </Button>
           </form>

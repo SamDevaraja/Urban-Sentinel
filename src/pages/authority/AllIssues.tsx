@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge, PriorityBadge } from "@/components/StatusBadge";
 import { Search, ArrowUpRight } from "lucide-react";
-import { mockIssues } from "@/lib/mockData";
-import type { IssueStatus, IssuePriority } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+import type { CivicIssue, IssueStatus, IssuePriority } from "@/lib/types";
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -16,17 +16,79 @@ const AllIssues = () => {
   const [status, setStatus] = useState<IssueStatus | "ALL">("ALL");
   const [priority, setPriority] = useState<IssuePriority | "ALL">("ALL");
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [safeError, setSafeError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<CivicIssue[]>([]);
 
-  const filtered = mockIssues
+  useEffect(() => {
+    let mounted = true;
+    const fallbackImage =
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='%2364758b' font-size='24' dy='.3em'%3EIssue%3C/text%3E%3C/svg%3E";
+    const normalizeStatus = (value: string | null | undefined): IssueStatus => {
+      const normalized = (value ?? "").toUpperCase().replace(/\s+/g, "_");
+      if (normalized === "REPORTED" || normalized === "IN_PROGRESS" || normalized === "RESOLVED") return normalized;
+      return "REPORTED";
+    };
+    const normalizePriority = (value: string | null | undefined): IssuePriority => {
+      const normalized = (value ?? "").toUpperCase();
+      if (normalized === "HIGH" || normalized === "MEDIUM" || normalized === "LOW") return normalized;
+      return "MEDIUM";
+    };
+    const load = async () => {
+      if (!supabase) {
+        if (mounted) {
+          setSafeError("Unable to load issues right now.");
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const { data, error } = await supabase.from("civic_issues").select("*").order("created_at", { ascending: false });
+        if (!mounted) return;
+        if (error) {
+          setSafeError("Unable to load issues right now.");
+          return;
+        }
+        const mapped: CivicIssue[] = (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          user_id: String(row.user_id ?? ""),
+          title: String(row.title ?? "Untitled issue"),
+          description: String(row.description ?? ""),
+          category: String(row.category ?? "Other"),
+          status: normalizeStatus(row.status),
+          location: String(row.location ?? row.exact_location ?? "Unknown location"),
+          latitude: Number(row.latitude ?? 0),
+          longitude: Number(row.longitude ?? 0),
+          image_url: String(row.image_url ?? fallbackImage),
+          created_at: String(row.created_at ?? new Date().toISOString()),
+          updated_at: String(row.updated_at ?? row.created_at ?? new Date().toISOString()),
+          priority: normalizePriority(row.priority),
+        }));
+        setIssues(mapped);
+      } catch {
+        if (mounted) setSafeError("Unable to load issues right now.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => issues
     .filter((i) => status === "ALL" || i.status === status)
     .filter((i) => priority === "ALL" || i.priority === priority)
-    .filter((i) => !search || i.title.toLowerCase().includes(search.toLowerCase()) || i.location.toLowerCase().includes(search.toLowerCase()));
+    .filter((i) => !search || i.title.toLowerCase().includes(search.toLowerCase()) || i.location.toLowerCase().includes(search.toLowerCase())), [issues, priority, search, status]);
 
   return (
     <div className="space-y-6 max-w-7xl">
       <PageHeader title="All Issues" description="Filter, search, and manage every reported issue." />
 
       <Card>
+        {loading && <p className="p-4 text-sm text-muted-foreground">Loading issues...</p>}
+        {!loading && safeError && <p className="p-4 text-sm text-muted-foreground">{safeError}</p>}
         <div className="p-4 sm:p-5 border-b flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative max-w-md w-full">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

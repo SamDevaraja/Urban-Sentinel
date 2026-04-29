@@ -9,14 +9,36 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
-import { mockNotifications } from "@/lib/mockData";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 export const Topbar = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const unread = mockNotifications.filter((n) => !n.is_read).length;
+  const [unread, setUnread] = useState(0);
   const initials = user?.full_name.split(" ").map((s) => s[0]).slice(0, 2).join("") ?? "U";
   const notifPath = user?.role === "AUTHORITY" ? "/authority/notifications" : "/notifications";
+
+  const userId = useMemo(() => user?.id ?? null, [user?.id]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadUnread = async () => {
+      if (!supabase || !userId) return;
+      const { count } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("is_read", false);
+      if (mounted) setUnread(count ?? 0);
+    };
+
+    void loadUnread();
+    return () => {
+      mounted = false;
+    };
+  }, [userId]);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/80 px-3 backdrop-blur-md sm:px-4">
@@ -62,7 +84,13 @@ export const Topbar = () => {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => { logout(); navigate("/auth"); }} className="text-destructive">
+            <DropdownMenuItem
+              onClick={async () => {
+                await logout();
+                navigate("/auth");
+              }}
+              className="text-destructive"
+            >
               <LogOut className="mr-2 h-4 w-4" />
               Sign out
             </DropdownMenuItem>

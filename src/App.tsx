@@ -41,6 +41,7 @@ const App = () => (
 
             {/* Citizen */}
             <Route element={<ProtectedRoute role="CITIZEN"><AppLayout /></ProtectedRoute>}>
+              <Route path="/home" element={<CitizenDashboard />} />
               <Route path="/dashboard" element={<CitizenDashboard />} />
               <Route path="/report" element={<ReportIssue />} />
               <Route path="/my-reports" element={<MyReports />} />

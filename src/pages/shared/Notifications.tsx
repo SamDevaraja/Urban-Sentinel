@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader, EmptyState } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Bell, BellOff, Check } from "lucide-react";
-import { mockNotifications } from "@/lib/mockData";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
+import type { Notification } from "@/lib/types";
 
 const formatRelative = (iso: string) => {
   const diff = Date.now() - +new Date(iso);
@@ -20,11 +21,68 @@ const Notifications = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const basePath = user?.role === "AUTHORITY" ? "/authority/issues" : "/issues";
-  const [items, setItems] = useState(mockNotifications);
+  const [items, setItems] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [safeError, setSafeError] = useState<string | null>(null);
   const unreadCount = items.filter((n) => !n.is_read).length;
+  const userId = useMemo(() => user?.id ?? null, [user?.id]);
 
-  const markAllRead = () => setItems(items.map((n) => ({ ...n, is_read: true })));
-  const markRead = (id: string) => setItems(items.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      if (!supabase || !userId) {
+        if (mounted) {
+          setSafeError("Unable to load notifications right now.");
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const { data, error } = await supabase
+          .from("notifications")
+          .select("*")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+        if (!mounted) return;
+        if (error) {
+          setSafeError("Unable to load notifications right now.");
+          return;
+        }
+        const mapped: Notification[] = (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          user_id: String(row.user_id ?? userId),
+          issue_id: row.issue_id == null ? null : String(row.issue_id),
+          title: String(row.title ?? "Notification"),
+          message: String(row.message ?? ""),
+          is_read: Boolean(row.is_read ?? row.read ?? false),
+          created_at: String(row.created_at ?? new Date().toISOString()),
+        }));
+        setItems(mapped);
+      } catch {
+        if (mounted) setSafeError("Unable to load notifications right now.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, [userId]);
+
+  const markAllRead = async () => {
+    setItems(items.map((n) => ({ ...n, is_read: true })));
+    if (supabase && userId) {
+      await supabase.from("notifications").update({ is_read: true }).eq("user_id", userId).eq("is_read", false);
+    }
+  };
+
+  const markRead = async (id: string) => {
+    setItems(items.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    if (supabase) {
+      await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    }
+  };
 
   return (
     <div className="max-w-3xl">
@@ -40,14 +98,18 @@ const Notifications = () => {
         }
       />
 
-      {items.length === 0 ? (
+      {loading ? (
+        <EmptyState icon={Bell} title="Loading notifications" description="Please wait while we fetch updates." />
+      ) : safeError ? (
+        <EmptyState icon={BellOff} title="Unable to load notifications" description={safeError} />
+      ) : items.length === 0 ? (
         <EmptyState icon={BellOff} title="You're all caught up" description="New notifications will appear here." />
       ) : (
         <Card className="divide-y overflow-hidden">
           {items.map((n) => (
             <button
               key={n.id}
-              onClick={() => { markRead(n.id); if (n.issue_id) navigate(`${basePath}/${n.issue_id}`); }}
+              onClick={async () => { await markRead(n.id); if (n.issue_id) navigate(`${basePath}/${n.issue_id}`); }}
               className={`flex items-start gap-3 p-4 w-full text-left hover:bg-muted/50 transition-colors ${!n.is_read ? "bg-accent/30" : ""}`}
             >
               <div className={`flex h-9 w-9 items-center justify-center rounded-full shrink-0 ${

@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Wind, Droplets, Sun, Thermometer, Activity } from "lucide-react";
-import { mockEnvironment } from "@/lib/mockData";
+import { supabase } from "@/lib/supabase";
+import type { EnvironmentCurrent } from "@/lib/types";
 
 const aqiInfo = (aqi: number) => {
   if (aqi <= 50) return { label: "Good", tone: "text-success", bg: "bg-success/10", advice: "Enjoy outdoor activities." };
@@ -13,7 +15,84 @@ const aqiInfo = (aqi: number) => {
 };
 
 const Environment = () => {
-  const env = mockEnvironment;
+  const [loading, setLoading] = useState(true);
+  const [safeError, setSafeError] = useState<string | null>(null);
+  const [env, setEnv] = useState<EnvironmentCurrent | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      if (!supabase) {
+        if (mounted) {
+          setSafeError("Environment data is unavailable right now.");
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const { data, error } = await supabase
+          .from("environment_current")
+          .select("*")
+          .limit(1);
+        if (!mounted) return;
+        if (error) {
+          setSafeError("Environment data is unavailable right now.");
+          return;
+        }
+        const row = (data ?? [])[0] as any;
+        if (!row) {
+          setEnv(null);
+          return;
+        }
+        setEnv({
+          id: String(row.id ?? "env-latest"),
+          air_quality_index: Number(row.air_quality_index ?? 0),
+          temperature: Number(row.temperature ?? 0),
+          humidity: Number(row.humidity ?? 0),
+          wind_speed: Number(row.wind_speed ?? 0),
+          uv_index: Number(row.uv_index ?? 0),
+          status: String(row.status ?? "Unknown"),
+          created_at: String(row.created_at ?? new Date().toISOString()),
+        });
+      } catch {
+        if (mounted) setSafeError("Environment data is unavailable right now.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="max-w-5xl space-y-6">
+        <PageHeader title="Environment" description="Real-time city environmental conditions." />
+        <Card className="p-6 text-sm text-muted-foreground">Loading environment data...</Card>
+      </div>
+    );
+  }
+
+  if (safeError) {
+    return (
+      <div className="max-w-5xl space-y-6">
+        <PageHeader title="Environment" description="Real-time city environmental conditions." />
+        <Card className="p-6 text-sm text-muted-foreground">{safeError}</Card>
+      </div>
+    );
+  }
+
+  if (!env) {
+    return (
+      <div className="max-w-5xl space-y-6">
+        <PageHeader title="Environment" description="Real-time city environmental conditions." />
+        <Card className="p-6 text-sm text-muted-foreground">No environment data available yet.</Card>
+      </div>
+    );
+  }
+
   const aqi = aqiInfo(env.air_quality_index);
 
   const metrics = [
