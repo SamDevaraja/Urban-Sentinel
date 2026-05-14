@@ -85,7 +85,7 @@ const Notifications = () => {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-4xl mx-auto">
       <PageHeader
         title="Notifications"
         description={`${unreadCount} unread of ${items.length}`}

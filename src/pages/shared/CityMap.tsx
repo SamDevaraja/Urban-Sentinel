@@ -87,7 +87,7 @@ const CityMap = ({ basePath = "/issues" }: { basePath?: string }) => {
   }, []);
 
   return (
-    <div className="max-w-7xl space-y-5">
+    <div className="max-w-6xl mx-auto space-y-5">
       <PageHeader title="City Map" description="Geographic overview of all civic issues across the city." />
 
       <div className="flex gap-2 flex-wrap">

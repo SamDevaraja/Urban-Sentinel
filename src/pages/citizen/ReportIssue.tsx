@@ -266,7 +266,7 @@ const ReportIssue = () => {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-4xl mx-auto">
       <PageHeader title="Report an Issue" description="CivicLens — your eyes on the city. Help us help you." />
 
       <form onSubmit={handleSubmit} className="space-y-5">

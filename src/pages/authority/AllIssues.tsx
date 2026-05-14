@@ -83,7 +83,7 @@ const AllIssues = () => {
     .filter((i) => !search || i.title.toLowerCase().includes(search.toLowerCase()) || i.location.toLowerCase().includes(search.toLowerCase())), [issues, priority, search, status]);
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 max-w-6xl mx-auto">
       <PageHeader title="All Issues" description="Filter, search, and manage every reported issue." />
 
       <Card>

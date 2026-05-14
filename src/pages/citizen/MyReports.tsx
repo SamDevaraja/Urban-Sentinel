@@ -100,7 +100,7 @@ const MyReports = () => {
   const filtered = filter === "ALL" ? mine : mine.filter((i) => i.status === filter);
 
   return (
-    <div className="max-w-7xl">
+    <div className="max-w-6xl mx-auto">
       <PageHeader
         title="My Reports"
         description="Track the lifecycle of every issue you've raised."

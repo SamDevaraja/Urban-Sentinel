@@ -72,8 +72,13 @@ const Auth = () => {
 
   const quickFill = (r: Role) => {
     setRole(r);
-    setEmail(r === "AUTHORITY" ? "rao@municipal.gov" : "aarav@city.in");
-    setPassword("demo1234");
+    if (r === "AUTHORITY") {
+      setEmail("authority@civiclens.gov");
+      setPassword("authority123");
+    } else {
+      setEmail("citizen@example.com");
+      setPassword("citizen123");
+    }
   };
 
   return (

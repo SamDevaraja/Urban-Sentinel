@@ -71,6 +71,7 @@ export interface EnvironmentCurrent {
   humidity: number;
   wind_speed: number;
   uv_index: number;
+  distance: number;
   status: string;
   created_at: string;
 }

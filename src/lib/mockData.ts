@@ -7,9 +7,9 @@ import type {
 } from "./types";
 
 export const mockProfiles: Profile[] = [
-  { id: "u1", full_name: "Aarav Sharma", email: "aarav@city.in", role: "CITIZEN" },
-  { id: "u2", full_name: "Priya Verma", email: "priya@city.in", role: "CITIZEN" },
-  { id: "a1", full_name: "Inspector Rao", email: "rao@municipal.gov", role: "AUTHORITY" },
+  { id: "u1", full_name: "Aarav Sharma", email: "citizen@example.com", role: "CITIZEN" },
+  { id: "u2", full_name: "Priya Verma", email: "priya@sentinel.com", role: "CITIZEN" },
+  { id: "a1", full_name: "Inspector Rao", email: "authority@civiclens.gov", role: "AUTHORITY" },
 ];
 
 const img = (seed: string) =>
@@ -133,6 +133,7 @@ export const mockEnvironment: EnvironmentCurrent = {
   humidity: 62,
   wind_speed: 12,
   uv_index: 8,
+  distance: 0,
   status: "Poor",
   created_at: "2025-04-24T08:00:00Z",
 };

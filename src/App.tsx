@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/context/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/AppLayout";
+import { HardwareWatcher } from "@/components/HardwareWatcher";
 
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -19,6 +20,7 @@ import IssueDetail from "./pages/citizen/IssueDetail";
 import AuthorityDashboard from "./pages/authority/Dashboard";
 import AllIssues from "./pages/authority/AllIssues";
 import AuthorityIssueDetail from "./pages/authority/IssueDetail";
+import Surveillance from "./pages/authority/Surveillance";
 
 import CityMap from "./pages/shared/CityMap";
 import Notifications from "./pages/shared/Notifications";
@@ -33,6 +35,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <HardwareWatcher />
       <BrowserRouter>
         <AuthProvider>
           <Routes>
@@ -63,6 +66,7 @@ const App = () => (
               <Route path="/authority/alerts" element={<Alerts />} />
               <Route path="/authority/environment" element={<Environment />} />
               <Route path="/authority/schemes" element={<Schemes />} />
+              <Route path="/authority/surveillance" element={<Surveillance />} />
             </Route>
 
             <Route path="*" element={<NotFound />} />

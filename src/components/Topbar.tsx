@@ -64,15 +64,18 @@ export const Topbar = () => {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="gap-2 px-2">
-              <Avatar className="h-7 w-7">
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
+            <Button variant="ghost" className="gap-3 px-2 h-10 hover:bg-primary/5 transition-all">
+              <div className="relative">
+                <Avatar className="h-8 w-8 border-2 border-background shadow-sm ring-1 ring-primary/20">
+                  <AvatarFallback className="bg-gradient-to-tr from-primary to-blue-400 text-white text-[10px] font-bold tracking-tighter">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-success border-2 border-background shadow-sm" />
+              </div>
               <div className="hidden sm:flex flex-col items-start leading-tight">
-                <span className="text-sm font-medium">{user?.full_name}</span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide">{user?.role}</span>
+                <span className="text-sm font-semibold tracking-tight">{user?.full_name}</span>
+                <span className="text-[9px] font-bold text-primary/70 uppercase tracking-widest">{user?.role}</span>
               </div>
             </Button>
           </DropdownMenuTrigger>

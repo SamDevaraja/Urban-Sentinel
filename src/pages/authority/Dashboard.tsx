@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge, PriorityBadge } from "@/components/StatusBadge";
 import {
-  Folder, Inbox, Loader2, CheckCircle2, Search, ArrowUpRight, TrendingUp,
+  Folder, Inbox, Loader2, CheckCircle2, Search, ArrowUpRight, TrendingUp, Camera
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -96,8 +96,15 @@ const AuthorityDashboard = () => {
     .filter((i) => !search || i.title.toLowerCase().includes(search.toLowerCase()) || i.location.toLowerCase().includes(search.toLowerCase())), [filter, issues, search]);
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <PageHeader title="Authority Dashboard" description="Monitor, prioritize, and resolve civic issues across the city." />
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <PageHeader title="Authority Dashboard" description="Monitor, prioritize, and resolve civic issues across the city." />
+        <Button asChild className="bg-gradient-primary">
+          <Link to="/authority/surveillance">
+            <Camera className="mr-2 h-4 w-4" /> Live Surveillance
+          </Link>
+        </Button>
+      </div>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

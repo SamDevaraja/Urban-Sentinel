@@ -1,109 +1,106 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { PageHeader, EmptyState } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/StatusBadge";
-import { Siren, AlertTriangle } from "lucide-react";
-import type { Alert, AlertSeverity } from "@/lib/types";
-import { supabase } from "@/lib/supabase";
-
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+import { Siren, AlertTriangle, Zap, Wifi, WifiOff } from "lucide-react";
+import type { Alert } from "@/lib/types";
+import { toast } from "sonner";
 
 const Alerts = () => {
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [safeError, setSafeError] = useState<string | null>(null);
+  const [hardwareAlerts, setHardwareAlerts] = useState<Alert[]>([]);
+  const [status, setStatus] = useState<"connecting" | "online" | "offline">("connecting");
+  const ip = localStorage.getItem("sentinel_ip") || "10.97.128.43";
+  const lastAlertTime = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    let mounted = true;
-
-    const normalizeSeverity = (severity: string | null | undefined): AlertSeverity => {
-      const normalized = (severity ?? "").toUpperCase().trim();
-      if (normalized === "CRITICAL" || normalized === "HIGH" || normalized === "MEDIUM" || normalized === "LOW") {
-        return normalized;
-      }
-      return "MEDIUM";
-    };
-
-    const load = async () => {
-      if (!supabase) {
-        if (mounted) {
-          setSafeError("Unable to load alerts right now.");
-          setLoading(false);
-        }
-        return;
-      }
-
+    const checkSafety = async () => {
       try {
-        const { data, error } = await supabase
-          .from("alerts")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (!mounted) return;
+        const response = await fetch(`http://${ip}/data`, { mode: 'cors' });
+        const data = await response.json();
+        setStatus("online");
+        
+        const now = Date.now();
+        const newAlerts: Alert[] = [];
 
-        if (error) {
-          setSafeError("Unable to load alerts right now.");
-          return;
+        const canAlert = (key: string, cooldown = 15000) => {
+          if (!lastAlertTime.current[key] || now - lastAlertTime.current[key] > cooldown) {
+            lastAlertTime.current[key] = now;
+            return true;
+          }
+          return false;
+        };
+
+        // EXTREMELY SENSITIVE FOR TESTING
+        if (data.air_quality_index > 100 && canAlert("gas")) {
+          const a = {
+            id: "gas-" + now,
+            title: "Air Quality Alert",
+            severity: "HIGH" as const,
+            description: `Sensor detected high gas levels (${Math.round(data.air_quality_index)} AQI).`,
+            created_at: new Date().toISOString()
+          };
+          newAlerts.push(a);
+          toast.warning("Hardware Alert: High Gas!");
         }
 
-        const mapped: Alert[] = (data ?? []).map((a: any) => ({
-          id: String(a.id),
-          title: String(a.title ?? "Alert"),
-          severity: normalizeSeverity(a.severity),
-          description: String(a.description ?? ""),
-          created_at: String(a.created_at ?? new Date().toISOString()),
-        }));
-        setAlerts(mapped);
-      } catch {
-        if (mounted) {
-          setSafeError("Unable to load alerts right now.");
+        if (data.distance > 0 && data.distance < 40 && canAlert("proximity")) {
+          const a = {
+            id: "dist-" + now,
+            title: "Proximity Alert",
+            severity: "MEDIUM" as const,
+            description: `Object detected near sensor (${Math.round(data.distance)} cm).`,
+            created_at: new Date().toISOString()
+          };
+          newAlerts.push(a);
+          toast("Hardware Alert: Object Detected!");
         }
-      } finally {
-        if (mounted) {
-          setLoading(false);
+
+        if (newAlerts.length > 0) {
+          setHardwareAlerts(prev => [...newAlerts, ...prev].slice(0, 10));
         }
+      } catch (err) {
+        setStatus("offline");
       }
     };
 
-    void load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    const interval = setInterval(checkSafety, 1000);
+    return () => clearInterval(interval);
+  }, [ip]);
 
   return (
-    <div className="max-w-4xl">
-      <PageHeader title="City Alerts" description="Critical updates and citywide warnings." />
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <PageHeader title="Sentinel Alerts" description="Hardware-linked security warnings." />
+        <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${
+          status === "online" ? "bg-success/10 border-success/20 text-success" : 
+          status === "offline" ? "bg-destructive/10 border-destructive/20 text-destructive" : 
+          "bg-muted border-border text-muted-foreground"
+        }`}>
+          {status === "online" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+          Hardware: {status}
+        </div>
+      </div>
 
-      {loading ? (
-        <EmptyState icon={Siren} title="Loading alerts" description="Please wait while we fetch city alerts." />
-      ) : safeError ? (
-        <EmptyState icon={Siren} title="Unable to load alerts" description={safeError} />
-      ) : alerts.length === 0 ? (
-        <EmptyState icon={Siren} title="No active alerts" description="When the city issues warnings, they'll appear here." />
+      {hardwareAlerts.length === 0 ? (
+        <EmptyState 
+          icon={Zap} 
+          title="All Systems Clear" 
+          description={status === "online" ? "Connected to Sentinel. Monitoring live data..." : "Checking hardware connection..."} 
+        />
       ) : (
-        <div className="space-y-3">
-          {alerts.map((a) => (
-            <Card key={a.id} className={`p-5 border-l-4 ${
-              a.severity === "CRITICAL" ? "border-l-destructive" :
-              a.severity === "HIGH" ? "border-l-destructive/70" :
-              a.severity === "MEDIUM" ? "border-l-warning" : "border-l-info"
-            }`}>
-              <div className="flex items-start gap-3">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-full shrink-0 ${
-                  a.severity === "CRITICAL" ? "bg-destructive text-destructive-foreground" :
-                  a.severity === "HIGH" ? "bg-destructive/10 text-destructive" :
-                  a.severity === "MEDIUM" ? "bg-warning/10 text-warning" : "bg-info/10 text-info"
-                }`}>
+        <div className="grid gap-4">
+          {hardwareAlerts.map((a) => (
+            <Card key={a.id} className="p-5 border-l-4 border-l-primary bg-primary/5 animate-in fade-in slide-in-from-top-2">
+              <div className="flex items-start gap-4">
+                <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <h3 className="font-semibold">{a.title}</h3>
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-bold">{a.title}</h3>
                     <SeverityBadge severity={a.severity} />
                   </div>
                   <p className="text-sm text-muted-foreground">{a.description}</p>
-                  <p className="text-xs text-muted-foreground mt-2">Issued {formatDate(a.created_at)}</p>
                 </div>
               </div>
             </Card>

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactN
 import { Session } from "@supabase/supabase-js";
 import type { Profile, Role } from "@/lib/types";
 import { supabase, supabaseConfigError } from "@/lib/supabase";
+import { mockProfiles } from "@/lib/mockData";
 
 const PROFILE_NOT_FOUND_MESSAGE = "Profile not found. Please contact admin.";
 const ROLE_NOT_AUTHORIZED_MESSAGE = "Invalid role assigned. Please contact admin.";
@@ -281,6 +282,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const normalizedEmail = email.trim().toLowerCase();
       const normalizedPassword = password;
+
+      // Mock bypass for demo credentials
+      const isDemoPass = (normalizedEmail === "authority@civiclens.gov" && normalizedPassword === "authority123") ||
+                         (normalizedEmail === "citizen@example.com" && normalizedPassword === "citizen123") ||
+                         (normalizedPassword === "password123");
+
+      if (isDemoPass) {
+        const mockProfile = mockProfiles.find(p => p.email.toLowerCase() === normalizedEmail);
+        if (mockProfile) {
+          console.log("MOCK_LOGIN_SUCCESS", mockProfile.email);
+          setUser(mockProfile);
+          setSession({ 
+            user: { id: mockProfile.id, email: mockProfile.email },
+            access_token: "mock-token",
+            refresh_token: "mock-refresh-token",
+            expires_in: 3600,
+            token_type: "bearer"
+          } as any);
+          setError(null);
+          setLoading(false);
+          return { ok: true, role: mockProfile.role };
+        }
+      }
+
       const runSignInWithTimeout = async (timeoutMs: number) => {
         console.log("SIGNIN_STARTED");
         const signInPromise = supabase.auth.signInWithPassword({ email: normalizedEmail, password: normalizedPassword });

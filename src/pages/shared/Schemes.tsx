@@ -4,8 +4,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ExternalLink, Landmark, CheckCircle2, Upload } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { ExternalLink, Landmark, CheckCircle2, Upload, Plus, Loader2 } from "lucide-react";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "sonner";
 import type { Scheme } from "@/lib/types";
 
 type ProfileCategory = "GENERAL" | "STUDENT" | "FARMER" | "SENIOR_CITIZEN";
@@ -26,9 +32,14 @@ type MatchedScheme = Scheme & {
 };
 
 const Schemes = () => {
+  const { user } = useAuth();
+  const isAuthority = user?.role === "AUTHORITY";
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [safeError, setSafeError] = useState<string | null>(null);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [newScheme, setNewScheme] = useState({ title: "", description: "", eligibility: "", link: "" });
   const [filters, setFilters] = useState<FilterForm>({
     annualIncome: "",
     state: "",
@@ -39,41 +50,124 @@ const Schemes = () => {
   });
   const [incomeProofFileName, setIncomeProofFileName] = useState<string | null>(null);
 
+  const handleAddScheme = async () => {
+    if (!newScheme.title || !newScheme.description || !newScheme.eligibility) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    setAdding(true);
+    try {
+      const { data, error } = await supabase
+        .from("schemes")
+        .insert([{ ...newScheme }])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setSchemes((prev) => [data as Scheme, ...prev]);
+      setShowAddDialog(false);
+      setNewScheme({ title: "", description: "", eligibility: "", link: "" });
+      toast.success("Scheme added successfully!");
+    } catch (err) {
+      toast.error("Failed to add scheme");
+      console.error(err);
+    } finally {
+      setAdding(false);
+    }
+  };
+
   useEffect(() => {
     let mounted = true;
     const load = async () => {
       if (!supabase) {
-        if (mounted) {
-          setSafeError("Unable to load schemes right now.");
-          setLoading(false);
-        }
+        setLoading(false);
         return;
       }
       try {
-        const { data, error } = await supabase.schema("public").from("schemes").select("*");
+        const { data, error } = await supabase.from("schemes").select("*");
         if (!mounted) return;
-        if (error) {
-          setSafeError("Unable to load schemes right now.");
-          return;
-        }
-        const mapped: Scheme[] = (data ?? []).map((row: any) => ({
+
+        const dbSchemes: Scheme[] = (data ?? []).map((row: any) => ({
           id: String(row.id),
           title: String(row.title ?? "Government Scheme"),
           description: String(row.description ?? ""),
           eligibility: String(row.eligibility ?? "See scheme details"),
           link: String(row.link ?? "").trim(),
         }));
-        setSchemes(mapped);
-      } catch {
-        if (mounted) setSafeError("Unable to load schemes right now.");
+
+        const realSchemes: Scheme[] = [
+          {
+            id: "pm-kisan",
+            title: "PM-KISAN (Pradhan Mantri Kisan Samman Nidhi)",
+            description: "Direct income support of Rs. 6,000 per year to all landholding farmer families in three installments.",
+            eligibility: "Landholding farmer families with cultivable land.",
+            link: "https://pmkisan.gov.in/"
+          },
+          {
+            id: "ayushman-bharat",
+            title: "Ayushman Bharat (PM-JAY)",
+            description: "World's largest health insurance scheme providing a cover of Rs. 5 lakhs per family per year.",
+            eligibility: "Low-income families and specific occupational categories.",
+            link: "https://nha.gov.in/PM-JAY"
+          },
+          {
+            id: "pm-awas",
+            title: "PM-Awas Yojana (PMAY)",
+            description: "Financial assistance to provide 'Housing for All' in urban and rural areas.",
+            eligibility: "Economically Weaker Section (EWS) and Low Income Group (LIG).",
+            link: "https://pmay-urban.gov.in/"
+          },
+          {
+            id: "ujjwala",
+            title: "Pradhan Mantri Ujjwala Yojana (PMUY)",
+            description: "Clean cooking fuel (LPG) for women from BPL households.",
+            eligibility: "Adult woman belonging to a poor household.",
+            link: "https://www.pmuy.gov.in/"
+          },
+          {
+            id: "vidyalaxmi",
+            title: "PM Vidyalaxmi (Education Loan)",
+            description: "A single window for students to access information and apply for Educational Loans and Scholarships.",
+            eligibility: "Indian students pursuing higher education in India or abroad.",
+            link: "https://www.vidyalaxmi.co.in/"
+          },
+          {
+            id: "nsp",
+            title: "National Scholarship Portal (NSP)",
+            description: "A common electronic portal for implementing various scholarships schemes of Central and State Governments.",
+            eligibility: "Students from Class 1 to PhD levels meeting specific merit and income criteria.",
+            link: "https://scholarships.gov.in/"
+          },
+          {
+            id: "pmvvy",
+            title: "Pradhan Mantri Vaya Vandana Yojana",
+            description: "A pension scheme exclusively for senior citizens (60 years and above) providing guaranteed returns.",
+            eligibility: "Senior citizens aged 60 years or above.",
+            link: "https://licindia.in/Products/Pension-Plans/Pradhan-Mantri-Vaya-Vandana-Yojana"
+          },
+          {
+            id: "scss",
+            title: "Senior Citizens' Savings Scheme (SCSS)",
+            description: "A government-backed savings instrument offering high interest and tax benefits for retirees.",
+            eligibility: "Individuals aged 60 years or above. Retired personnel between 55-60 can also apply.",
+            link: "https://www.indiapost.gov.in/"
+          }
+        ];
+
+        // Combine both lists and remove duplicates by title
+        const allSchemes = [...realSchemes, ...dbSchemes];
+        const uniqueSchemes = Array.from(new Map(allSchemes.map(item => [item.title, item])).values());
+        
+        setSchemes(uniqueSchemes);
+      } catch (err) {
+        console.error("Failed to load schemes:", err);
       } finally {
         if (mounted) setLoading(false);
       }
     };
     void load();
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, []);
 
   const isSafeUrl = (value: string) => {
@@ -180,8 +274,18 @@ const Schemes = () => {
   const otherSchemes = matchedSchemes.filter((s) => !s.eligible);
 
   return (
-    <div className="max-w-5xl">
-      <PageHeader title="Government Schemes" description="Explore civic schemes and programs you may be eligible for." />
+    <div className="max-w-6xl mx-auto">
+      <PageHeader
+        title="Government Schemes"
+        description="Explore civic schemes and programs you may be eligible for."
+        actions={
+          isAuthority && (
+            <Button onClick={() => setShowAddDialog(true)} className="bg-gradient-primary">
+              <Plus className="h-4 w-4 mr-1.5" /> Add New Scheme
+            </Button>
+          )
+        }
+      />
       <Card className="p-5 mb-4 space-y-4">
         <h3 className="font-semibold">Eligibility Matching</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -361,6 +465,64 @@ const Schemes = () => {
           </div>
         </div>
       )}
+
+      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Add New Government Scheme</DialogTitle>
+            <DialogDescription>
+              Enter the details of the new civic scheme. It will be immediately visible to all citizens.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="sTitle">Scheme Title *</Label>
+              <Input
+                id="sTitle"
+                placeholder="e.g. PM-KISAN (Landholding farmers)"
+                value={newScheme.title}
+                onChange={(e) => setNewScheme({ ...newScheme, title: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sDesc">Description *</Label>
+              <Textarea
+                id="sDesc"
+                rows={3}
+                placeholder="Brief summary of what the scheme provides..."
+                value={newScheme.description}
+                onChange={(e) => setNewScheme({ ...newScheme, description: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sElig">Eligibility Criteria *</Label>
+              <Textarea
+                id="sElig"
+                rows={2}
+                placeholder="Who is eligible? (e.g. Annual income below 2L...)"
+                value={newScheme.eligibility}
+                onChange={(e) => setNewScheme({ ...newScheme, eligibility: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sLink">Official Webpage Link (Optional)</Label>
+              <Input
+                id="sLink"
+                placeholder="https://pmkisan.gov.in"
+                value={newScheme.link}
+                onChange={(e) => setNewScheme({ ...newScheme, link: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddDialog(false)}>Cancel</Button>
+            <Button onClick={handleAddScheme} disabled={adding} className="bg-gradient-primary">
+              {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Publish Scheme
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

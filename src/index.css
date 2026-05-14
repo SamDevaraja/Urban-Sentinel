@@ -52,13 +52,13 @@
     --shadow-card: 0 1px 3px 0 hsl(217 30% 20% / 0.06), 0 1px 2px 0 hsl(217 30% 20% / 0.04);
     --shadow-elevated: 0 10px 25px -5px hsl(217 50% 25% / 0.1), 0 8px 10px -6px hsl(217 50% 25% / 0.05);
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 222 47% 25%;
+    --sidebar-background: 222 47% 4%;
+    --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 217 91% 45%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 217 91% 95%;
-    --sidebar-accent-foreground: 217 91% 30%;
-    --sidebar-border: 215 20% 90%;
+    --sidebar-accent: 217 91% 15%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 222 47% 10%;
     --sidebar-ring: 217 91% 45%;
   }
 
